@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WEC Endurance Live Timing & Track Map</title>
+    <style>
+        :root {
+            --bg-color: #121214;
+            --card-color: #1e1e24;
+            --text-color: #ffffff;
+            --accent-hypercar: #ff3333;
+            --accent-lmgt3: #33cc66;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #2d2d35;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        h1 { margin: 0; font-size: 24px; color: #f5f5f7; }
+        
+        .status-badge {
+            background: #2d2d35;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        /* 트랙 맵 스타일 */
+        .track-container {
+            background: var(--card-color);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            position: relative;
+        }
+
+        .track-title {
+            text-align: left;
+            margin-top: 0;
+            font-size: 18px;
+            color: #aaa;
+        }
+
+        svg {
+            width: 100%;
+            max-height: 400px;
+            background: #1a1a1f;
+            border-radius: 8px;
+        }
+
+        .race-track {
+            fill: none;
+            stroke: #44444f;
+            stroke-width: 16px;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .race-track-center {
+            fill: none;
+            stroke: #1a1a1f;
+            stroke-width: 2px;
+            stroke-dasharray: 6,4;
+        }
+
+        .car-marker {
+            transition: all 0.5s ease-in-out;
+            cursor: pointer;
+        }
+
+        .car-label {
+            font-size: 12px;
+            font-weight: bold;
+            fill: #fff;
+            text-anchor: middle;
+            dominant-baseline: middle;
+            user-select: none;
+        }
+
+        /* 리더보드 테이블 스타일 */
+        .class-section {
+            margin-bottom: 25px;
+        }
+
+        .class-title {
+            font-size: 20px;
+            margin-bottom: 10px;
+            padding-left: 8px;
+        }
+
+        .class-hypercar { border-left: 5px solid var(--accent-hypercar); }
+        .class-lmgt3 { border-left: 5px solid var(--accent-lmgt3); }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--card-color);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #2d2d35;
+            color: #aaa;
+            font-size: 13px;
+            text-transform: uppercase;
+        }
+
+        tr { border-bottom: 1px solid #2d2d35; }
+        tr:last-child { border-bottom: none; }
+        
+        .pos { font-weight: bold; width: 40px; text-align: center;}
+        .car-num { background: #333; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+
+        .loading {
+            text-align: center;
+            font-size: 18px;
+            color: #aaa;
+            padding: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1 id="session-name">WEC 내구레이스 라이브 센터</h1>
+            <small style="color:#888;">최종 업데이트: <span id="last-updated">-</span></small>
+        </div>
+        <div class="status-badge" id="session-info">접속 중...</div>
+    </header>
+
+    <div class="track-container">
+        <p class="track-title">Circuit 2D Live Tracker (르망 스타일 서킷)</p>
+        <svg viewBox="0 0 800 450">
+            <path id="main-track" class="race-track" d="M 100 350 L 650 350 C 720 350, 750 300, 720 220 L 680 150 C 650 100, 550 80, 500 120 L 400 200 L 300 100 C 220 50, 120 100, 100 180 L 70 250 C 50 300, 60 350, 100 350 Z" />
+            <path class="race-track-center" d="M 100 350 L 650 350 C 720 350, 750 300, 720 220 L 680 150 C 650 100, 550 80, 500 120 L 400 200 L 300 100 C 220 50, 120 100, 100 180 L 70 250 C 50 300, 60 350, 100 350 Z" />
+            
+            <g id="cars-layer"></g>
+        </svg>
+    </div>
+
+    <div id="leaderboard-container">
+        <div class="loading">데이터를 불러오는 중입니다...</div>
+    </div>
+</div>
+
+<script>
+    // ⚠️ 본인의 GitHub 설정에 맞게 변경하세요!
+    // 예시: 'https://raw.githubusercontent.com/유저이름/저장소명/main/wec_data.json'
+    const JSON_URL = 'file:///C:/Users/shinj/Desktop/rracce.json'; 
+
+    async function fetchRaceData() {
+        try {
+            // 깃허브 CDN 캐시 방지를 위해 타임스탬프 파라미터 강제 추가 (?t=1234567)
+            const cacheBustingUrl = `${JSON_URL}?t=${new Date().getTime()}`;
+            const response = await fetch(cacheBustingUrl);
+            if (!response.ok) throw new Error('네트워크 반응 오류');
+            const data = await response.json();
+            
+            updateUI(data);
+        } catch (error) {
+            console.error('데이터 가져오기 실패:', error);
+            document.getElementById('session-info').innerText = "오프라인/에러";
+        }
+    }
+
+    function updateUI(data) {
+        // 메타데이터 업데이트
+        document.getElementById('session-name').innerText = data.live_session.session_name;
+        document.getElementById('last-updated').innerText = new Date(data.api_metadata.last_updated).toLocaleTimeString();
+        document.getElementById('session-info').innerText = `남은시간: ${data.live_session.time_remaining} | 상태: ${data.live_session.safety_car_status}`;
+
+        const carsLayer = document.getElementById('cars-layer');
+        const trackPath = document.getElementById('main-track');
+        const trackLength = trackPath.getTotalLength();
+        
+        carsLayer.innerHTML = ''; // 기존 트랙 마커 초기화
+        let leaderboardHTML = '';
+
+        // 모든 클래스 통합 리스트 생성 처리
+        const classes = [
+            { id: 'hypercar', name: 'Hypercar Class', css: 'class-hypercar' },
+            { id: 'lmgt3', name: 'LMGT3 Class', css: 'class-lmgt3' }
+        ];
+
+        classes.forEach(cls => {
+            const carList = data.live_session.leaderboard[cls.id];
+            if (!carList || carList.length === 0) return;
+
+            // 1. 리더보드 테이블 구성
+            leaderboardHTML += `
+                <div class="class-section">
+                    <div class="class-title ${cls.css}">${cls.name}</div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="text-align:center">순위</th>
+                                <th>엔트리</th>
+                                <th>팀 / 차량</th>
+                                <th>드라이버</th>
+                                <th>랩 수</th>
+                                <th>상태</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            carList.forEach(car => {
+                leaderboardHTML += `
+                    <tr>
+                        <td class="pos">${car.position}</td>
+                        <td><span class="car-num" style="border-left: 4px solid ${car.color}">${car.car_number}</span></td>
+                        <td><strong>${car.team_name}</strong><br><small style="color:#aaa">${car.vehicle}</small></td>
+                        <td>${car.current_driver}</td>
+                        <td>${car.lap} Lap</td>
+                        <td><span style="color: ${car.status === 'PIT' ? '#ff3333' : '#33cc66'}">${car.status}</span></td>
+                    </tr>
+                `;
+
+                // 2. 트랙 위에 차량 마커 찍기 (핵심 수학 알고리즘 코드)
+                if (car.status === "TRACK") {
+                    // JSON에서 입력한 0~100 사이의 퍼센트 값을 가져와 SVG 실제 좌표 거리로 환산
+                    const progressDistance = trackLength * (car.track_progress_pct / 100);
+                    const point = trackPath.getPointAtLength(progressDistance);
+
+                    // SVG 요소를 동적으로 주입하여 트랙 위에 도트 및 텍스트 생성
+                    const carGroup = document.createElementNS("http://www.w3.org/2000/svg", "g");
+                    carGroup.setAttribute("class", "car-marker");
+                    
+                    // 자동차 원형 마커
+                    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                    circle.setAttribute("cx", point.x);
+                    circle.setAttribute("cy", point.y);
+                    circle.setAttribute("r", "11");
+                    circle.setAttribute("fill", car.color || "#ffffff");
+                    circle.setAttribute("stroke", "#000");
+                    circle.setAttribute("stroke-width", "2");
+
+                    // 자동차 번호 텍스트 추가
+                    const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                    text.setAttribute("x", point.x);
+                    text.setAttribute("y", point.y + 1); // 세부 정렬 조정
+                    text.setAttribute("class", "car-label");
+                    // 배경이 밝은 황색 계열이면 글씨를 검은색으로, 아니면 흰색으로 가독성 처리
+                    if(car.color === "#FFF200") text.setAttribute("style", "fill: #000");
+                    text.textContent = car.car_number;
+
+                    carGroup.appendChild(circle);
+                    carGroup.appendChild(text);
+                    carsLayer.appendChild(carGroup);
+                }
+            });
+
+            leaderboardHTML += `</tbody></table></div>`;
+        });
+
+        document.getElementById('leaderboard-container').innerHTML = leaderboardHTML;
+    }
+
+    // 15초마다 자동으로 깃허브에서 데이터를 갱신(새로고침)해서 받아오는 스케줄러 기능
+    fetchRaceData();
+    setInterval(fetchRaceData, 15000); 
+</script>
+
+</body>
+</html>
