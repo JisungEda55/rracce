@@ -1,0 +1,53 @@
+{
+  "api_metadata": {
+    "last_updated": "2026-07-06T00:15:00Z",
+    "version": "1.1.0",
+    "status": "LIVE"
+  },
+  "live_session": {
+    "session_name": "24 Hours of Le Mans - Race",
+    "is_live": true,
+    "time_remaining": "09:34:30",
+    "track_condition": "DRY",
+    "safety_car_status": "GREEN",
+    "leaderboard": {
+      "hypercar": [
+        {
+          "position": 1,
+          "car_number": "5",
+          "team_name": "Porsche Penske",
+          "vehicle": "Porsche 963",
+          "current_driver": "K. Estre",
+          "lap": 210,
+          "status": "TRACK",
+          "track_progress_pct": 25.4,
+          "color": "#E30613"
+        },
+        {
+          "position": 2,
+          "car_number": "50",
+          "team_name": "Ferrari AF Corse",
+          "vehicle": "Ferrari 499P",
+          "current_driver": "A. Fuoco",
+          "lap": 210,
+          "status": "TRACK",
+          "track_progress_pct": 18.2,
+          "color": "#FFF200"
+        }
+      ],
+      "lmgt3": [
+        {
+          "position": 1,
+          "car_number": "92",
+          "team_name": "Manthey PureRxcing",
+          "vehicle": "Porsche 911 GT3 R",
+          "current_driver": "K. Bachler",
+          "lap": 192,
+          "status": "TRACK",
+          "track_progress_pct": 85.1,
+          "color": "#009640"
+        }
+      ]
+    }
+  }
+}
